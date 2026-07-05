@@ -161,12 +161,23 @@ fastify.post('/api/verify-groq', async (request, reply) => {
 });
 
 // ============================================================================
+// Health Check Endpoint
+// ============================================================================
+
+fastify.get('/health/supabase-ping', async (request, reply) => {
+  // A trivial query to keep the Supabase project active. 
+  // It may fail due to RLS, but the request itself counts as activity.
+  await supabase.from('profiles').select('id').limit(1);
+  return reply.status(200).send({ ok: true, timestamp: new Date().toISOString() });
+});
+
+// ============================================================================
 // Middleware: JWT Verification
 // ============================================================================
 
 fastify.addHook('preHandler', async (request, reply) => {
   // Skip auth for verify-groq if needed, though frontend sends it, we'll just let it pass or require it.
-  if (request.routerPath === '/api/verify-groq') return;
+  if (request.routerPath === '/api/verify-groq' || request.routerPath === '/health/supabase-ping') return;
 
   const authHeader = request.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
