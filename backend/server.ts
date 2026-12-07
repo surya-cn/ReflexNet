@@ -177,7 +177,8 @@ fastify.get('/health/supabase-ping', async (request, reply) => {
 
 fastify.addHook('preHandler', async (request, reply) => {
   // Skip auth for verify-groq if needed, though frontend sends it, we'll just let it pass or require it.
-  if (request.routerPath === '/api/verify-groq' || request.routerPath === '/health/supabase-ping') return;
+  const route = request.routeOptions.url;
+  if (request.method === 'OPTIONS' || route === '/api/verify-groq' || route === '/health/supabase-ping') return;
 
   const authHeader = request.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -212,6 +213,10 @@ fastify.post('/api/analyze', async (request, reply) => {
   const yaw = GAME_YAW_RATES[payload.target_game];
   if (!yaw) {
     return reply.status(400).send({ error: 'Unsupported target game. Ensure the game is mapped in the engine.' });
+  }
+
+  if (!Number.isFinite(payload.dpi) || payload.dpi <= 0 || !payload.metrics_summary) {
+    return reply.status(400).send({ error: 'Invalid payload: dpi and metrics_summary are required.' });
   }
 
   // Compute Baseline
@@ -302,7 +307,16 @@ fastify.post('/api/analyze', async (request, reply) => {
   }
 
   // 4. MATH ENGINE CALCULATIONS
-  const finalCm360 = aiResult.recommended_cm_per_360;
+  // Guard against malformed / out-of-range model output before doing math on it.
+  const rawCm360 = Number(aiResult?.recommended_cm_per_360);
+  if (!Number.isFinite(rawCm360) || rawCm360 <= 0) {
+    request.log.error(`AI returned invalid cm/360: ${aiResponseText}`);
+    return reply.status(502).send({ error: 'AI returned an invalid recommendation. Please try again.' });
+  }
+  const finalCm360 = Math.min(Math.max(rawCm360, 10), 120);
+  aiResult.recommended_cm_per_360 = finalCm360;
+  aiResult.confidence_score = Math.min(Math.max(Number(aiResult.confidence_score) || 0, 0), 1);
+  aiResult.diagnostic_summary = String(aiResult.diagnostic_summary ?? '');
   const recommendedSens = (360 * 2.54) / (payload.dpi * finalCm360 * yaw);
   const recommendedEDPI = recommendedSens * payload.dpi;
 
@@ -350,7 +364,8 @@ fastify.post('/api/analyze', async (request, reply) => {
 
 const start = async () => {
   try {
-    const port = parseInt(PORT || '8080', 10);
+    // 5000 matches the frontend's default VITE_API_BASE_URL for local dev.
+    const port = parseInt(PORT || '5000', 10);
     await fastify.listen({ port, host: '0.0.0.0' });
     fastify.log.info(`ReflexNet Proxy running on port ${port}`);
   } catch (err) {

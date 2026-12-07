@@ -1,4 +1,4 @@
-import { supabase, initAuth, getSessionToken } from './auth';
+import { supabase, initAuth, getSessionToken, API_BASE_URL, friendlyNetworkError } from './auth';
 import { GameArena } from './game';
 import { TelemetryProcessor } from './telemetry';
 
@@ -226,24 +226,42 @@ authForm.addEventListener('submit', async (e) => {
   const email = (document.getElementById('email') as HTMLInputElement).value;
   const password = (document.getElementById('password') as HTMLInputElement).value;
   const errBox = document.getElementById('auth-error')!;
-  errBox.innerText = isRegisterMode ? 'Registering...' : 'Logging in...';
+  errBox.style.color = '#ef4444';
+  if (authSubmitBtn.hasAttribute('disabled')) return; // prevent double submit
 
   if (isRegisterMode) {
-    const username = usernameInput.value.trim();
-    const strongPasswordRegex = /^(?=.*[A-Z])(?=.*[!@#$&*]).{8,}$/;
+    // Any non-alphanumeric character counts as a symbol (previously only !@#$&* were accepted).
+    const strongPasswordRegex = /^(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}$/;
     if (!strongPasswordRegex.test(password)) {
       errBox.innerText = 'Password must be at least 8 characters, with 1 uppercase letter and 1 symbol.';
       return;
     }
+  }
 
-    const { error } = await supabase.auth.signUp({ 
-      email, 
+  errBox.innerText = isRegisterMode ? 'Registering...' : 'Logging in...';
+  authSubmitBtn.setAttribute('disabled', 'true');
+
+  try {
+    await handleAuthSubmit(email, password, errBox);
+  } catch (err) {
+    errBox.style.color = '#ef4444';
+    errBox.innerText = friendlyNetworkError((err as Error)?.message);
+  } finally {
+    authSubmitBtn.removeAttribute('disabled');
+  }
+});
+
+async function handleAuthSubmit(email: string, password: string, errBox: HTMLElement) {
+  if (isRegisterMode) {
+    const username = usernameInput.value.trim();
+    const { error } = await supabase.auth.signUp({
+      email,
       password,
       options: { data: { username } }
     });
-    
+
     if (error) {
-      errBox.innerText = error.message;
+      errBox.innerText = friendlyNetworkError(error.message);
     } else {
       errBox.innerText = 'Registration successful! An email has been sent. Please verify and login back.';
       errBox.style.color = 'var(--accent)';
@@ -263,12 +281,12 @@ authForm.addEventListener('submit', async (e) => {
   } else {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      errBox.innerText = error.message;
+      errBox.innerText = friendlyNetworkError(error.message);
     } else {
       errBox.innerText = '';
     }
   }
-});
+}
 
 let validatedGroqKey = '';
 
@@ -284,7 +302,7 @@ testApiBtn.addEventListener('click', async () => {
   apiTestResult.innerText = '';
   
   try {
-    const res = await fetch('http://localhost:5000/api/verify-groq', {
+    const res = await fetch(`${API_BASE_URL}/api/verify-groq`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ apiKey: keyInput })
@@ -387,7 +405,7 @@ apiSettingsForm.addEventListener('submit', async (e) => {
   settingsApiTestResult.innerText = '';
 
   try {
-    const res = await fetch('http://localhost:5000/api/verify-groq', {
+    const res = await fetch(`${API_BASE_URL}/api/verify-groq`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ apiKey: keyInput })
@@ -620,7 +638,7 @@ async function submitAssessment() {
   console.warn("SUBMITTING PAYLOAD TO BACKEND:", JSON.stringify(payload, null, 2));
 
   try {
-    const response = await fetch('http://localhost:5000/api/analyze', {
+    const response = await fetch(`${API_BASE_URL}/api/analyze`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -9,7 +9,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fastify/cors": "^11.2.0",
     "@supabase/supabase-js": "^2.43.0",
     "three": "^0.164.0"
   },
