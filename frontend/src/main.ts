@@ -8,7 +8,6 @@ const authPanel = document.getElementById('auth-panel')!;
 const authForm = document.getElementById('auth-form') as HTMLFormElement;
 const authSubmitBtn = document.getElementById('auth-submit-btn')!;
 const authToggleLink = document.getElementById('auth-toggle-link')!;
-const googleLoginBtn = document.getElementById('google-login-btn')!;
 const authSubtitle = document.getElementById('auth-subtitle')!;
 const usernameGroup = document.getElementById('username-group')!;
 const usernameInput = document.getElementById('username') as HTMLInputElement;
@@ -222,37 +221,6 @@ authToggleLink.addEventListener('click', (e) => {
   }
 });
 
-// Google Login
-const errBox = document.getElementById('auth-error')!;
-
-googleLoginBtn.addEventListener('click', async () => {
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: window.location.origin,
-    }
-  });
-  if (error) {
-    const msg = error.message.toLowerCase();
-    if (msg.includes('already registered') || msg.includes('different provider') || msg.includes('provideremailmismatch') || msg.includes('useralreadyexists')) {
-      errBox.innerText = "An account with this email exists. Please sign in using your original method to link them.";
-    } else {
-      errBox.innerText = error.message;
-    }
-  }
-});
-
-window.addEventListener('DOMContentLoaded', () => {
-  if (window.location.hash.includes('error_description=')) {
-    const params = new URLSearchParams(window.location.hash.substring(1));
-    const errDesc = (params.get('error_description') || '').toLowerCase();
-    if (errDesc.includes('already registered') || errDesc.includes('different provider') || errDesc.includes('provideremailmismatch') || errDesc.includes('useralreadyexists')) {
-      errBox.innerText = "An account with this email exists. Please sign in using your original method to link them.";
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-  }
-});
-
 authForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = (document.getElementById('email') as HTMLInputElement).value;
@@ -295,12 +263,7 @@ authForm.addEventListener('submit', async (e) => {
   } else {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      const msg = error.message.toLowerCase();
-      if (msg.includes('already registered') || msg.includes('different provider') || msg.includes('provideremailmismatch') || msg.includes('useralreadyexists')) {
-        errBox.innerText = "An account with this email exists. Please sign in using your original method to link them.";
-      } else {
-        errBox.innerText = error.message;
-      }
+      errBox.innerText = error.message;
     } else {
       errBox.innerText = '';
     }
