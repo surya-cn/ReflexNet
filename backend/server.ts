@@ -165,10 +165,21 @@ fastify.post('/api/verify-groq', async (request, reply) => {
 // ============================================================================
 
 fastify.get('/health/supabase-ping', async (request, reply) => {
-  // A trivial query to keep the Supabase project active. 
-  // It may fail due to RLS, but the request itself counts as activity.
-  await supabase.from('profiles').select('id').limit(1);
-  return reply.status(200).send({ ok: true, timestamp: new Date().toISOString() });
+  // A trivial query to keep the Supabase project active (pinged by UptimeRobot).
+  // RLS makes it return no rows for the anon role, which is fine; a real error
+  // (project paused, DB down, network) returns 503 so the monitor alerts.
+  const timestamp = new Date().toISOString();
+  try {
+    const { error } = await supabase.from('profiles').select('id').limit(1);
+    if (error) {
+      request.log.error(`Supabase ping failed: ${error.message}`);
+      return reply.status(503).send({ ok: false, error: 'Supabase query failed', timestamp });
+    }
+  } catch (err) {
+    request.log.error(`Supabase ping threw: ${(err as Error)?.message}`);
+    return reply.status(503).send({ ok: false, error: 'Supabase unreachable', timestamp });
+  }
+  return reply.status(200).send({ ok: true, timestamp });
 });
 
 // ============================================================================
