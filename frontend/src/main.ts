@@ -257,7 +257,7 @@ async function handleAuthSubmit(email: string, password: string, errBox: HTMLEle
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { username } }
+      options: { data: { username }, emailRedirectTo: window.location.origin }
     });
 
     if (error) {
@@ -321,7 +321,7 @@ testApiBtn.addEventListener('click', async () => {
       saveApiBtn.disabled = true;
     }
   } catch (err) {
-    apiTestResult.innerText = 'Network error while verifying key.';
+    apiTestResult.innerText = friendlyNetworkError('Failed to fetch', 'the ReflexNet server');
     apiTestResult.style.color = '#ef4444';
     saveApiBtn.disabled = true;
   }
@@ -348,7 +348,7 @@ apiSetupForm.addEventListener('submit', async (e) => {
   });
   
   if (error) {
-    apiTestResult.innerText = 'Failed to save key: ' + error.message;
+    apiTestResult.innerText = 'Failed to save key: ' + friendlyNetworkError(error.message, 'the database');
     apiTestResult.style.color = '#ef4444';
     saveApiBtn.innerText = 'Save & Continue';
     saveApiBtn.disabled = false;
@@ -428,7 +428,7 @@ apiSettingsForm.addEventListener('submit', async (e) => {
       });
 
       if (error) {
-        settingsApiTestResult.innerText = 'Failed to save key: ' + error.message;
+        settingsApiTestResult.innerText = 'Failed to save key: ' + friendlyNetworkError(error.message, 'the database');
         settingsApiTestResult.style.color = '#ef4444';
         updateApiBtn.innerText = 'Update Key';
         updateApiBtn.disabled = false;
@@ -448,7 +448,7 @@ apiSettingsForm.addEventListener('submit', async (e) => {
       updateApiBtn.disabled = false;
     }
   } catch (err) {
-    settingsApiTestResult.innerText = 'Network error while verifying key.';
+    settingsApiTestResult.innerText = friendlyNetworkError('Failed to fetch', 'the ReflexNet server');
     settingsApiTestResult.style.color = '#ef4444';
     updateApiBtn.innerText = 'Update Key';
     updateApiBtn.disabled = false;
@@ -485,7 +485,7 @@ forgotPasswordForm.addEventListener('submit', async (e) => {
   });
 
   if (error) {
-    resetMessage.innerText = error.message;
+    resetMessage.innerText = friendlyNetworkError(error.message);
     resetMessage.style.color = '#ef4444';
   } else {
     resetMessage.innerText = 'Password reset link sent! Please check your email.';

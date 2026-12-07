@@ -10,10 +10,19 @@ if (!supabaseUrl || !supabaseAnonKey) {
   console.error('ReflexNet: VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set. Auth will not work.');
 }
 
-export const supabase = createClient(
-  supabaseUrl || 'https://missing-supabase-url.invalid',
-  supabaseAnonKey || 'missing-anon-key'
-);
+// *.supabase.co is blocked by ISPs in India, so by default every Supabase request goes
+// through our own origin at /sb (Vercel rewrite in prod, Vite proxy in dev).
+// Set VITE_SUPABASE_DIRECT=true to talk to Supabase directly instead.
+const useProxy = import.meta.env.VITE_SUPABASE_DIRECT !== 'true';
+const clientUrl = useProxy ? `${window.location.origin}/sb` : (supabaseUrl || 'https://missing-supabase-url.invalid');
+
+// Keep the storage key tied to the real project (not our domain) so existing
+// logged-in sessions survive the switch to the proxy.
+const projectRef = supabaseUrl ? new URL(supabaseUrl).hostname.split('.')[0] : 'reflexnet';
+
+export const supabase = createClient(clientUrl, supabaseAnonKey || 'missing-anon-key', {
+  auth: { storageKey: `sb-${projectRef}-auth-token` },
+});
 
 // Backend proxy base URL (no trailing slash). Defaults to the local dev server.
 export const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:5000').replace(/\/+$/, '');
